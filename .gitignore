@@ -1,0 +1,20 @@
+# Python & virtual environment
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Environment variables & secrets
+.env
+
+# Local runtime data & caches
+data/cache/
+data/chroma_db/
+data/policies/*.pdf
+data/policies/*_clauses.json
+data/policies/*_summary.json
+
+# OS / IDE
+.DS_Store
+Thumbs.db

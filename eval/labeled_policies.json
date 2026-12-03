@@ -1,0 +1,23 @@
+[
+  {
+    "policy_id": "sample_policy",
+    "question": "What is the initial waiting period?",
+    "expected_found": true,
+    "expected_keywords": ["30 days"],
+    "expected_page": 1
+  },
+  {
+    "policy_id": "sample_policy",
+    "question": "What is the co-pay percentage for senior citizens?",
+    "expected_found": true,
+    "expected_keywords": ["10%"],
+    "expected_page": 1
+  },
+  {
+    "policy_id": "sample_policy",
+    "question": "Are cosmetic dental implants covered?",
+    "expected_found": false,
+    "expected_keywords": ["Not mentioned in this policy"],
+    "expected_page": null
+  }
+]
