@@ -77,15 +77,30 @@ def extract_all_clauses(
 ) -> list[Clause]:
     """Process every PDF page sequentially with boundary overlap."""
     all_clauses: list[Clause] = []
+    errors: list[str] = []
+
     for idx, page_content in enumerate(pages):
         page_input = get_page_with_overlap(pages, idx, overlap_chars=overlap_chars)
-        page_clauses = extract_clauses_from_page(
-            page_content=page_content,
-            policy_id=policy_id,
-            page_input_text=page_input,
-            use_cache=use_cache,
+        try:
+            page_clauses = extract_clauses_from_page(
+                page_content=page_content,
+                policy_id=policy_id,
+                page_input_text=page_input,
+                use_cache=use_cache,
+            )
+            all_clauses.extend(page_clauses)
+        except Exception as exc:
+            msg = str(exc)
+            # Fail fast on configuration/auth/model errors instead of skipping every page
+            if any(code in msg for code in ("401", "403", "404", "model_not_found", "API_KEY")):
+                raise
+            print(f"[WARN] Skipping page {page_content.page} after error: {exc}")
+            errors.append(f"p{page_content.page}: {exc}")
+
+    if not all_clauses and errors:
+        raise RuntimeError(
+            f"Clause extraction failed on all attempted pages. First error: {errors[0]}"
         )
-        all_clauses.extend(page_clauses)
     return all_clauses
 
 

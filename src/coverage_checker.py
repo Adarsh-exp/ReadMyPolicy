@@ -110,20 +110,25 @@ def check_and_rerun_low_coverage(
             page_input = get_page_with_overlap(
                 pages, idx, overlap_chars=overlap_chars
             )
-            rerun_raw = extract_clauses_from_page(
-                page_content=page_content,
-                policy_id=policy_id,
-                page_input_text=page_input,
-                use_cache=False,
-            )
-            rerun_verified = verify_clauses(
-                rerun_raw, [page_content], drop_unverified=drop_unverified
-            )
-            rerun_coverage = compute_page_coverage(page_content, rerun_verified)
+            try:
+                rerun_raw = extract_clauses_from_page(
+                    page_content=page_content,
+                    policy_id=policy_id,
+                    page_input_text=page_input,
+                    use_cache=False,
+                )
+                rerun_verified = verify_clauses(
+                    rerun_raw, [page_content], drop_unverified=drop_unverified
+                )
+                rerun_coverage = compute_page_coverage(page_content, rerun_verified)
 
-            if rerun_coverage > coverage:
-                current_clauses = rerun_verified
-                coverage = rerun_coverage
+                if rerun_coverage > coverage:
+                    current_clauses = rerun_verified
+                    coverage = rerun_coverage
+            except Exception as exc:
+                print(
+                    f"[WARN] Re-run failed on page {page_num}, keeping initial clauses: {exc}"
+                )
 
         coverage_report[page_num] = round(coverage, 4)
         final_clauses.extend(current_clauses)

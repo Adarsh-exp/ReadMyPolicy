@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import fitz
+import pymupdf
 from fastapi.testclient import TestClient
 
 from api.main import app
@@ -33,7 +33,7 @@ def test_clause_normalization() -> None:
 
 def test_pdf_loader_and_overlap(tmp_path: Path) -> None:
     pdf_path = tmp_path / "sample.pdf"
-    doc = fitz.open()
+    doc = pymupdf.open()
     p1 = doc.new_page()
     p1.insert_text((50, 50), "Page one text about waiting period.")
     p2 = doc.new_page()

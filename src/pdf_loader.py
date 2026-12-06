@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-import fitz  # PyMuPDF
+import pymupdf
 import pdfplumber
 from pydantic import BaseModel, Field
 
@@ -59,7 +59,7 @@ def load_pdf_pages(pdf_path: str | Path) -> list[PageContent]:
         raise FileNotFoundError(f"PDF file not found: {path}")
 
     pages: list[PageContent] = []
-    with fitz.open(path) as fitz_doc, pdfplumber.open(path) as plumber_doc:
+    with pymupdf.open(path) as fitz_doc, pdfplumber.open(path) as plumber_doc:
         for idx in range(len(fitz_doc)):
             page_num = idx + 1
             raw_text = fitz_doc[idx].get_text("text") or ""

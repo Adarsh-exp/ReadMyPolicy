@@ -60,7 +60,11 @@ def get_active_model_name(provider: str | None = None) -> str:
     )
 
 
-def get_llm(temperature: float = 0.0, provider: str | None = None) -> BaseChatModel:
+def get_llm(
+    temperature: float = 0.0,
+    provider: str | None = None,
+    json_mode: bool = False,
+) -> BaseChatModel:
     """Create and return a LangChain chat model for the configured provider.
 
     Defaults to temperature=0.0 for deterministic extraction and Q&A.
@@ -70,11 +74,14 @@ def get_llm(temperature: float = 0.0, provider: str | None = None) -> BaseChatMo
     if active == "ollama":
         from langchain_ollama import ChatOllama
 
-        return ChatOllama(
-            model=OLLAMA_MODEL,
-            base_url=OLLAMA_BASE_URL,
-            temperature=temperature,
-        )
+        kwargs: dict[str, Any] = {
+            "model": OLLAMA_MODEL,
+            "base_url": OLLAMA_BASE_URL,
+            "temperature": temperature,
+        }
+        if json_mode:
+            kwargs["format"] = "json"
+        return ChatOllama(**kwargs)
 
     if active == "gemini":
         if not GEMINI_API_KEY:
@@ -92,11 +99,15 @@ def get_llm(temperature: float = 0.0, provider: str | None = None) -> BaseChatMo
             raise ValueError("GROQ_API_KEY is missing in .env.")
         from langchain_groq import ChatGroq
 
-        return ChatGroq(
-            model=GROQ_MODEL,
-            groq_api_key=GROQ_API_KEY,
-            temperature=temperature,
-        )
+        groq_kwargs: dict[str, Any] = {
+            "model": GROQ_MODEL,
+            "groq_api_key": GROQ_API_KEY,
+            "temperature": temperature,
+            "max_tokens": 8192,
+        }
+        if json_mode:
+            groq_kwargs["model_kwargs"] = {"response_format": {"type": "json_object"}}
+        return ChatGroq(**groq_kwargs)
 
     raise ValueError(
         f"Unsupported LLM_PROVIDER: '{active}'. Choose 'ollama', 'gemini', or 'groq'."
@@ -142,8 +153,9 @@ def invoke_llm_with_retry(
     prompt: str,
     text: str = "",
     temperature: float = 0.0,
-    max_retries: int = 3,
+    max_retries: int = 5,
     use_cache: bool = True,
+    json_mode: bool = False,
 ) -> str:
     """Call the configured LLM with disk caching and exponential backoff on 429 errors."""
     cache_key = make_cache_key(prompt=prompt, text=text)
@@ -153,7 +165,7 @@ def invoke_llm_with_retry(
             return cached
 
     full_prompt = f"{prompt}\n\n{text}".strip() if text else prompt
-    llm = get_llm(temperature=temperature)
+    llm = get_llm(temperature=temperature, json_mode=json_mode)
 
     last_error: Exception | None = None
     for attempt in range(max_retries):
@@ -166,7 +178,7 @@ def invoke_llm_with_retry(
         except Exception as exc:
             last_error = exc
             if _is_rate_limit_error(exc) and attempt < max_retries - 1:
-                wait_seconds = 2 ** attempt  # 1s, 2s, 4s
+                wait_seconds = min(60, 5 * (2 ** attempt))  # 5s, 10s, 20s, 40s
                 time.sleep(wait_seconds)
                 continue
             raise
@@ -218,6 +230,7 @@ def invoke_llm_json(
             temperature=temperature,
             max_retries=max_retries,
             use_cache=False,
+            json_mode=True,
         )
         cleaned = _strip_markdown_fences(raw)
         try:
