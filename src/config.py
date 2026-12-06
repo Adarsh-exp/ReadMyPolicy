@@ -103,10 +103,10 @@ def get_llm(
             "model": GROQ_MODEL,
             "groq_api_key": GROQ_API_KEY,
             "temperature": temperature,
-            "max_tokens": 8192,
+            "max_tokens": 4000,
         }
-        if json_mode:
-            groq_kwargs["model_kwargs"] = {"response_format": {"type": "json_object"}}
+        if "gpt-oss" in GROQ_MODEL.lower() or "qwen" in GROQ_MODEL.lower():
+            groq_kwargs["reasoning_effort"] = "low"
         return ChatGroq(**groq_kwargs)
 
     raise ValueError(
@@ -146,7 +146,12 @@ def save_cached_response(
 def _is_rate_limit_error(exc: Exception) -> bool:
     """Check whether an exception looks like an HTTP 429 / rate-limit error."""
     message = str(exc).lower()
-    return "429" in message or "rate limit" in message or "resource exhausted" in message
+    return (
+        "429" in message
+        or "rate limit" in message
+        or "rate_limit_exceeded" in message
+        or "resource exhausted" in message
+    )
 
 
 def invoke_llm_with_retry(

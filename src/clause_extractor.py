@@ -35,6 +35,30 @@ Rules:
 - If the page has no policy clauses (e.g. cover page or blank page), return {{"clauses": []}}."""
 
 
+def _split_text_chunks(text: str, max_chars: int = 2400) -> list[str]:
+    """Split a dense page into <=max_chars chunks on line breaks so output fits in max_tokens."""
+    if len(text) <= max_chars:
+        return [text]
+
+    chunks: list[str] = []
+    current_lines: list[str] = []
+    current_len = 0
+
+    for line in text.splitlines():
+        line_len = len(line) + 1
+        if current_lines and current_len + line_len > max_chars:
+            chunks.append("\n".join(current_lines))
+            current_lines = [line]
+            current_len = line_len
+        else:
+            current_lines.append(line)
+            current_len += line_len
+
+    if current_lines:
+        chunks.append("\n".join(current_lines))
+    return chunks
+
+
 def extract_clauses_from_page(
     page_content: PageContent,
     policy_id: str,
@@ -49,22 +73,25 @@ def extract_clauses_from_page(
         return []
 
     prompt = EXTRACTION_PROMPT_TEMPLATE.format(page_num=page_content.page)
-    result = invoke_llm_json(
-        prompt=prompt,
-        text=text_to_send,
-        schema=PageClauses,
-        temperature=0.0,
-        use_cache=use_cache,
-    )
-    assert isinstance(result, PageClauses)
+    chunks = _split_text_chunks(text_to_send, max_chars=2400)
 
     clauses: list[Clause] = []
-    for idx, clause in enumerate(result.clauses, start=1):
-        # Enforce exact page number, policy_id, and deterministic clause_id
-        clause.page = page_content.page
-        clause.policy_id = policy_id
-        clause.clause_id = f"{policy_id}_p{page_content.page}_c{idx}"
-        clauses.append(clause)
+    counter = 1
+    for chunk in chunks:
+        result = invoke_llm_json(
+            prompt=prompt,
+            text=chunk,
+            schema=PageClauses,
+            temperature=0.0,
+            use_cache=use_cache,
+        )
+        assert isinstance(result, PageClauses)
+        for clause in result.clauses:
+            clause.page = page_content.page
+            clause.policy_id = policy_id
+            clause.clause_id = f"{policy_id}_p{page_content.page}_c{counter}"
+            clauses.append(clause)
+            counter += 1
 
     return clauses
 
